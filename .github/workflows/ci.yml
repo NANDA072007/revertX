@@ -1,0 +1,28 @@
+name: RevertX CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+      - name: Install Python 3.12 and dependencies
+        run: |
+          uv python install 3.12
+          uv sync --frozen
+      - name: Lint with Ruff
+        run: uv run ruff check .
+      - name: Strict Type Check with Mypy
+        run: uv run mypy src/
+      - name: Run Test Suite (including Golden Scenarios A & B)
+        run: uv run pytest -v
+      - name: Verify Package Build
+        run: uv build

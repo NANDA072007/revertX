@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Runs — RevertX Safety Console{% endblock %}
+{% block content %}
+<div class="card">
+  <h2 style="margin-top:0;">Agent Runs</h2>
+  <p class="subtitle">Live ledger view across MCP, Python SDK, and HTTP executions.</p>
+  <div id="runs-table" hx-get="/partials/runs" hx-trigger="every 3s" hx-swap="innerHTML">
+    {% include "partials/run_table.html" %}
+  </div>
+</div>
+{% endblock %}

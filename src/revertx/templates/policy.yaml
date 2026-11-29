@@ -1,0 +1,46 @@
+version: 1
+fail_closed: true
+default_approval_timeout_seconds: 120
+
+blast_radius:
+  window_seconds: 60
+  max_writes_per_window: 5
+  max_rows_per_window: 5
+  max_amount_per_window: 5000.0
+  max_amount_per_run: 2500.0
+
+tools:
+  get_order:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  list_orders:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  update_order_status:
+    recovery_contract: compensatable
+    compensator: update_order_status
+    max_rows_per_call: 5
+    verification:
+      required: true
+
+  issue_refund:
+    recovery_contract: irreversible
+    approval_required_above: 1000.0
+    max_rows_per_call: 1
+    preconditions:
+      require_verified_order: true
+      require_payment_record: true
+      allow_refund_exceeding_order_amount: false
+    verification:
+      required: false
+
+  delete_orders:
+    recovery_contract: unsupported
+    require_approval: true
+    max_rows_per_call: 5
+    verification:
+      required: false

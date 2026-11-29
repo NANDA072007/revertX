@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${REVERTX_PG_USER:-revertx}
+      POSTGRES_PASSWORD: ${REVERTX_PG_PASSWORD:?Set REVERTX_PG_PASSWORD in .env}
+      POSTGRES_DB: ${REVERTX_PG_DB:-revertx_ledger}
+    volumes:
+      - revertx_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${REVERTX_PG_USER:-revertx} -d ${REVERTX_PG_DB:-revertx_ledger}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  revertx-gateway:
+    build: .
+    restart: unless-stopped
+    command: ["revertx", "gateway", "--host", "0.0.0.0", "--port", "8080"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      REVERTX_LEDGER_DB_URL: postgresql+asyncpg://${REVERTX_PG_USER:-revertx}:${REVERTX_PG_PASSWORD}@postgres:5432/${REVERTX_PG_DB:-revertx_ledger}
+      REVERTX_POLICY_PATH: /app/policies/policy.yaml
+      REVERTX_UPSTREAM_BASE_URL: ${REVERTX_UPSTREAM_BASE_URL:-http://host.docker.internal:9000}
+      REVERTX_TELEGRAM_BOT_TOKEN: ${REVERTX_TELEGRAM_BOT_TOKEN:-}
+      REVERTX_TELEGRAM_CHAT_ID: ${REVERTX_TELEGRAM_CHAT_ID:-}
+      REVERTX_TELEGRAM_WEBHOOK_SECRET: ${REVERTX_TELEGRAM_WEBHOOK_SECRET:-}
+    ports:
+      - "8080:8080"
+
+  revertx-dashboard:
+    build: .
+    restart: unless-stopped
+    command: ["revertx", "dashboard", "--host", "0.0.0.0", "--port", "8000"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      REVERTX_LEDGER_DB_URL: postgresql+asyncpg://${REVERTX_PG_USER:-revertx}:${REVERTX_PG_PASSWORD}@postgres:5432/${REVERTX_PG_DB:-revertx_ledger}
+      REVERTX_POLICY_PATH: /app/policies/policy.yaml
+    ports:
+      - "8000:8000"
+
+volumes:
+  revertx_pg_data:

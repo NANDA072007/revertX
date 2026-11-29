@@ -1,0 +1,123 @@
+<div id="run-detail-container">
+  <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap;">
+    <div>
+      <h2 style="margin:0 0 0.3rem;">Run <code>{{ run.run_id }}</code></h2>
+      <div class="subtitle">
+        Agent: <strong>{{ run.agent_name }}</strong> &middot;
+        Status: <span class="badge {% if run.status.value == 'ROLLED_BACK' %}b-info{% elif run.status.value == 'FAILED' %}b-err{% elif run.status.value == 'PAUSED' %}b-warn{% else %}b-ok{% endif %}">{{ run.status.value }}</span>
+      </div>
+    </div>
+    <form
+      method="post"
+      action="/runs/{{ run.run_id }}/undo"
+      hx-post="/runs/{{ run.run_id }}/undo"
+      hx-target="#run-detail-container"
+      hx-swap="outerHTML"
+    >
+      <button type="submit" class="btn">Undo Run</button>
+    </form>
+  </div>
+
+  {% if has_conflict %}
+  <div class="alert">
+    <strong>ROLLBACK_CONFLICT Detected:</strong> One or more records were modified externally after agent execution. RevertX halted compensation to prevent lost updates—human reconciliation required.
+  </div>
+  {% endif %}
+
+  {% if has_shadow %}
+  <div class="card" style="border-color: var(--info);">
+    <strong>Shadow Mode Dry-Run:</strong> Simulated mutations (<code>WOULD_*</code>) were evaluated without calling downstream executors.
+  </div>
+  {% endif %}
+
+  {% if last_report %}
+  <div class="card" style="border-color: var(--info);">
+    <strong>Rollback Outcome:</strong> <code>{{ last_report.final_run_status.value }}</code> &middot;
+    Compensated: {{ last_report.compensated_steps|length }} &middot;
+    Idempotent Skipped: {{ last_report.skipped_idempotent_steps|length }} &middot;
+    Conflicts: {{ last_report.conflict_steps|length }} &middot;
+    Manual Follow-Up: {{ last_report.manual_followup_steps|length }}
+  </div>
+  {% endif %}
+
+  {% for item in steps %}
+  {% set act = item.step %}
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+      <div>
+        <strong>#{{ act.sequence_num }} &middot; <code>{{ act.tool_name }}</code></strong>
+        <span class="badge b-info">{{ act.recovery_contract.value }}</span>
+        {% set st = act.status.value %}
+        <span class="badge {% if st in ['EXECUTED', 'COMPENSATED'] %}b-ok{% elif st == 'WOULD_EXECUTE' %}b-info{% elif st in ['PENDING_APPROVAL', 'COMPENSATING', 'COMPENSATION_PENDING', 'WOULD_REQUIRE_APPROVAL'] %}b-warn{% else %}b-err{% endif %}">{{ st }}</span>
+      </div>
+      <div class="subtitle">
+        Step <code>{{ act.step_id[:8] }}</code>
+        {% if act.parent_step_id %}&middot; Parent <code>{{ act.parent_step_id[:8] }}</code>{% endif %}
+        {% if act.version_before is not none or act.version_after is not none %}
+        &middot; OCC v{{ act.version_before if act.version_before is not none else '?' }} &rarr; v{{ act.version_after if act.version_after is not none else '?' }}
+        {% endif %}
+      </div>
+    </div>
+
+    <div style="margin-top:0.75rem;">
+      <span class="subtitle">Arguments:</span>
+      <pre>{{ item.args_pretty }}</pre>
+    </div>
+
+    {% if item.before_pretty or item.after_pretty %}
+    <div class="grid-2" style="margin-top:0.75rem;">
+      <div>
+        <span class="subtitle">Before State Snapshot</span>
+        <pre>{{ item.before_pretty or 'N/A' }}</pre>
+      </div>
+      <div>
+        <span class="subtitle">After State Snapshot</span>
+        <pre>{{ item.after_pretty or 'N/A' }}</pre>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if item.output_pretty %}
+    <div style="margin-top:0.75rem;">
+      <span class="subtitle">{% if st.startswith('WOULD_') %}Shadow Diff Preview{% else %}Tool Output{% endif %}</span>
+      <pre>{{ item.output_pretty }}</pre>
+    </div>
+    {% endif %}
+
+    {% if item.approval %}
+    <div style="margin-top:0.75rem;" class="subtitle">
+      Approval: <span class="badge b-warn">{{ item.approval.decision.value }}</span>
+      &middot; Action Hash: <code>{{ item.approval.action_hash[:16] }}</code>
+      &middot; Target: <code>{{ item.approval.target_resource }}</code>
+      {% if item.approval.decided_by %}&middot; By: <code>{{ item.approval.decided_by }}</code>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  {% if rollbacks %}
+  <div class="card">
+    <h3 style="margin-top:0;">Rollback Audit Log</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Step</th>
+          <th>Outcome</th>
+          <th>Idempotency Key</th>
+          <th>Detail</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rb in rollbacks %}
+        <tr>
+          <td><code>{{ rb.step_id[:8] }}</code></td>
+          <td><span class="badge {% if rb.outcome == 'COMPENSATED' %}b-ok{% else %}b-err{% endif %}">{{ rb.outcome }}</span></td>
+          <td><code>{{ rb.idempotency_key }}</code></td>
+          <td class="subtitle">{{ rb.error_detail or 'Verified restored' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>

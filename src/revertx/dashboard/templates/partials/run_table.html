@@ -1,0 +1,31 @@
+<table>
+  <thead>
+    <tr>
+      <th>Run ID</th>
+      <th>Agent</th>
+      <th>Status</th>
+      <th>Started At</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for run in runs %}
+    <tr>
+      <td><code>{{ run.run_id }}</code></td>
+      <td>{{ run.agent_name }}</td>
+      <td>
+        {% set st = run.status.value %}
+        <span class="badge {% if st == 'ROLLED_BACK' %}b-info{% elif st in ['COMPLETED', 'RUNNING'] %}b-ok{% elif st in ['PAUSED', 'COMPENSATING'] %}b-warn{% else %}b-err{% endif %}">
+          {{ st }}
+        </span>
+      </td>
+      <td class="subtitle">{{ run.started_at.strftime('%Y-%m-%d %H:%M:%S UTC') }}</td>
+      <td><a class="link" href="/runs/{{ run.run_id }}">Inspect DAG &rarr;</a></td>
+    </tr>
+    {% else %}
+    <tr>
+      <td colspan="5" class="subtitle">No agent runs recorded yet.</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
