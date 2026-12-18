@@ -1,0 +1,131 @@
+# Worked example policy for Slack MCP servers (modelcontextprotocol/server-slack tool names).
+#
+# Why these contracts:
+#   Channel/user/message lookups are read_only because they never mutate
+#   workspace state, so no pre-state snapshot or approval is needed.
+#   Posts and replies are transactional because Slack's chat.delete removes the
+#   message idempotently, so a failed saga can roll the send back deterministically.
+#   Edits are transactional because chat.update can restore the prior text from
+#   the captured pre-state snapshot.
+#   Reactions are compensatable as a pure inverse pair: adding a reaction is
+#   undone by removing it and vice versa, so no field restoration is required.
+#   Channel creation, invites, and topic changes are transactional because each
+#   has an idempotent inverse (archive the channel, remove the user, restore the
+#   prior topic).
+#   Message deletion is irreversible because Slack's API cannot restore a
+#   deleted message, so it requires explicit human approval and is never
+#   auto-undone.
+#
+# The `compensator` value must match a handler registered with the engine
+# (register_compensator / compensator_handlers) at runtime. Unlisted tools fail
+# closed. Copy this file to policies/policy.yaml and adapt names to your setup.
+
+version: 1
+fail_closed: true
+default_approval_timeout_seconds: 120
+
+blast_radius:
+  window_seconds: 60
+  max_writes_per_window: 5
+  max_rows_per_window: 5
+
+tools:
+  # Read-only lookups: no snapshot, no approval.
+  slack_list_channels:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  slack_search_messages:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  slack_get_channel_history:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  slack_get_thread_replies:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  slack_get_users:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  # Transactional: compensator deletes the message it just posted.
+  slack_post_message:
+    recovery_contract: transactional
+    operation_type: create
+    compensator: delete_message
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  slack_reply_to_thread:
+    recovery_contract: transactional
+    operation_type: create
+    compensator: delete_message
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Transactional: compensator restores the message's prior text.
+  slack_update_message:
+    recovery_contract: transactional
+    compensator: restore_message
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Compensatable: inverse action pair (add <-> remove).
+  slack_add_reaction:
+    recovery_contract: compensatable
+    compensator: remove_reaction
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  slack_remove_reaction:
+    recovery_contract: compensatable
+    compensator: add_reaction
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Transactional: compensator archives the channel it just created.
+  slack_create_channel:
+    recovery_contract: transactional
+    operation_type: create
+    compensator: archive_channel
+    verification:
+      required: true
+
+  # Transactional: compensator removes the invited user again.
+  slack_invite_user_to_channel:
+    recovery_contract: transactional
+    operation_type: create
+    compensator: remove_user_from_channel
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Transactional: compensator restores the channel's prior topic.
+  slack_set_topic:
+    recovery_contract: transactional
+    compensator: restore_channel_topic
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Irreversible: mandatory human approval, no auto-undo.
+  slack_delete_message:
+    recovery_contract: irreversible
+    operation_type: delete
+    require_approval: true
+    max_rows_per_call: 1
+    verification:
+      required: false

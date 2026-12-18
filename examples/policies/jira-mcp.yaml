@@ -1,0 +1,103 @@
+# Worked example policy for Jira MCP servers (sooperset/mcp-atlassian tool names).
+#
+# Why these contracts:
+#   Issue/project/type lookups and JQL searches are read_only because they
+#   never mutate tracker state, so no pre-state snapshot or approval is needed.
+#   Issue creation is transactional because a created issue can be deleted
+#   idempotently by the compensator, so a failed saga can be rolled back.
+#   Field updates are transactional because the compensator restores the prior
+#   field values captured in the pre-state snapshot.
+#   Comments are transactional because deleting the comment is an idempotent
+#   compensator for the create.
+#   Transitions are transactional only when the workflow allows the reverse
+#   transition: the compensator transitions the issue back and verification
+#   reads back the status. If your Jira workflow forbids the reverse edge
+#   (common on "Done" and terminal statuses), set `require_approval: true` on
+#   that transition instead of relying on auto-undo.
+#   Issue deletion is irreversible because Jira only soft-deletes with
+#   administrator recovery, so it requires explicit human approval and is
+#   never auto-undone.
+#
+# The `compensator` value must match a handler registered with the engine
+# (register_compensator / compensator_handlers) at runtime. Unlisted tools fail
+# closed. Copy this file to policies/policy.yaml and adapt names to your setup.
+
+version: 1
+fail_closed: true
+default_approval_timeout_seconds: 120
+
+blast_radius:
+  window_seconds: 60
+  max_writes_per_window: 5
+  max_rows_per_window: 5
+
+tools:
+  # Read-only lookups: no snapshot, no approval.
+  jira_search:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  jira_get_issue:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  jira_get_projects:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  jira_get_issue_types:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  jira_get_transitions:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  # Transactional: compensator deletes the issue it just created.
+  jira_create_issue:
+    recovery_contract: transactional
+    operation_type: create
+    compensator: delete_issue
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Transactional: compensator restores the issue's prior field values.
+  jira_update_issue:
+    recovery_contract: transactional
+    compensator: restore_issue
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Transactional: compensator deletes the comment it just added.
+  jira_add_comment:
+    recovery_contract: transactional
+    operation_type: create
+    compensator: delete_comment
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Transactional: compensator transitions back and verifies the status —
+  # add `require_approval: true` if your workflow has no reverse edge.
+  jira_transition_issue:
+    recovery_contract: transactional
+    compensator: restore_issue_status
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Irreversible: mandatory human approval, no auto-undo.
+  jira_delete_issue:
+    recovery_contract: irreversible
+    operation_type: delete
+    require_approval: true
+    max_rows_per_call: 1
+    verification:
+      required: false

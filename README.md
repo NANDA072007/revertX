@@ -2,7 +2,7 @@
 
 [![PyPI version](https://img.shields.io/pypi/v/revertx)](https://pypi.org/project/revertx/)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
-[![Tests](https://img.shields.io/badge/tests-88%20passing-brightgreen.svg)](#verification)
+[![Tests](https://img.shields.io/badge/tests-95%20passing-brightgreen.svg)](#verification)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 **Deterministic Execution Safety, Policy Enforcement, and Recovery Layer for AI Agents.**
@@ -21,7 +21,7 @@ the first one "hallucinated."
 
 > **Release Status (`v0.2.0`):** **SQLite verified locally; PostgreSQL validated end-to-end against a live server; multi-node cluster beta.**
 >
-> **Verified scope:** All 91 automated unit, integration, adversarial security, and OS `kill -9` crash-recovery tests pass against local WAL-mode SQLite (`aiosqlite`), alongside FastMCP, FastAPI/HTMX, and clean-room wheel installation — plus 5 opt-in end-to-end tests that run the full ledger runtime (raw DDL provisioning, OCC saga lifecycle, atomic rollback locks, `SELECT ... FOR UPDATE` run serialization, and crash-recovery sweeps) against a **live PostgreSQL 18 server** (`tests/test_postgres_e2e.py`, enabled via `REVERTX_TEST_PG_URL`).
+> **Verified scope:** All 95 automated unit, integration, adversarial security, and OS `kill -9` crash-recovery tests pass against local WAL-mode SQLite (`aiosqlite`), alongside FastMCP, FastAPI/HTMX, and clean-room wheel installation — plus 5 opt-in end-to-end tests that run the full ledger runtime (raw DDL provisioning, OCC saga lifecycle, atomic rollback locks, `SELECT ... FOR UPDATE` run serialization, and crash-recovery sweeps) against a **live PostgreSQL 18 server** (`tests/test_postgres_e2e.py`, enabled via `REVERTX_TEST_PG_URL`).
 > **PostgreSQL / live-cluster scope:** Single-server end-to-end execution is validated (schema provisioning, OCC snapshots, row locking, FK-enforced rollback logs, and `recover_stranded_compensations()` all pass on a real server). **Multi-node cluster behavior (replication lag, failover, connection-pool churn) has not been run yet** and should be validated in staging before production rollout.
 
 RevertX sits strictly in the execution path between autonomous AI agents (MCP clients, LangGraph, CrewAI, or custom Python scripts) and live databases or external APIs:
@@ -156,6 +156,8 @@ header comment in each file for the contract rationale.
 | GitHub (issues and PRs) | [`examples/policies/github-mcp.yaml`](examples/policies/github-mcp.yaml) | Issue/PR writes `transactional`; repo deletion `irreversible` |
 | PostgreSQL | [`examples/policies/postgres-mcp.yaml`](examples/policies/postgres-mcp.yaml) | `SELECT` `read_only`; migrations `unsupported`; row writes `compensatable` |
 | Filesystem | [`examples/policies/filesystem-mcp.yaml`](examples/policies/filesystem-mcp.yaml) | Reads `read_only`; writes `compensatable`; `rm` `irreversible` |
+| Slack | [`examples/policies/slack-mcp.yaml`](examples/policies/slack-mcp.yaml) | Posts/edits `transactional`; reactions `compensatable` (inverse pair); message deletion `irreversible` |
+| Jira | [`examples/policies/jira-mcp.yaml`](examples/policies/jira-mcp.yaml) | Issue/comment writes `transactional`; transitions need a reverse workflow edge; issue deletion `irreversible` |
 
 Validate any of them with, for example:
 
