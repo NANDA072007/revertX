@@ -27,12 +27,29 @@ jobs:
       - name: Build and start the stack
         run: docker compose up -d --build --wait
 
+      - name: Wait for services to accept connections
+        run: |
+          # Cold container start (python imports + uvicorn) can take >10s, and
+          # only postgres has a healthcheck, so poll both ports first.
+          for i in $(seq 1 60); do
+            gw=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/healthz || true)
+            dash=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/ || true)
+            echo "attempt $i: gateway=$gw console=$dash"
+            if [ "$gw" != "000" ] && [ "$dash" != "000" ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Services never became reachable"
+          docker compose logs
+          exit 1
+
       - name: Fail closed without a Bearer token
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/healthz)
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/healthz || true)
           echo "gateway no-token status: $code"
           test "$code" = "401" -o "$code" = "403"
-          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/)
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/ || true)
           echo "console no-token status: $code"
           test "$code" = "401" -o "$code" = "403"
 

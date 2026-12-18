@@ -33,6 +33,15 @@ services:
       REVERTX_TELEGRAM_WEBHOOK_SECRET: ${REVERTX_TELEGRAM_WEBHOOK_SECRET:-}
     ports:
       - "8080:8080"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import socket as sk; sk.create_connection(('127.0.0.1', 8080), 2).close()\"",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   revertx-dashboard:
     build: .
@@ -48,6 +57,15 @@ services:
       REVERTX_ALLOWED_IPS: ${REVERTX_ALLOWED_IPS:-[]}
     ports:
       - "8000:8000"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import socket as sk; sk.create_connection(('127.0.0.1', 8000), 2).close()\"",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
 volumes:
   revertx_pg_data:
