@@ -2,6 +2,6 @@
 
 from revertx.adapters.sdk import RevertXClient, protect
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 __all__ = ["RevertXClient", "__version__", "protect"]

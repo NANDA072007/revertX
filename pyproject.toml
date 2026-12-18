@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "revertx"
-version = "0.2.0"
+version = "0.2.1"
 description = "Deterministic Execution Safety, Policy Enforcement, and Recovery Layer for AI Agents"
 readme = "README.md"
 license = "MIT"
