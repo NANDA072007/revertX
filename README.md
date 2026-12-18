@@ -42,7 +42,7 @@ RevertX does **not** guess whether an LLM "hallucinated." It enforces **determin
 ## Core Architecture Guarantees (`v0.2.0`)
 
 1. **Explicit 4-State Recovery Contracts (`policies/policy.yaml`):** Every tool is classified as `read_only`, `transactional`, `compensatable`, `irreversible`, or `unsupported` with `operation_type` (`create` | `update` | `delete`), optional dot-path `created_id_field` extraction for cross-system `CREATE` sagas, and optional `verification.required: true` readback confirmation after compensation. Unclassified write tools fail closed.
-2. **Shadow Mode Dry-Run (`--mode shadow` / `REVERTX_SHADOW_MODE`):** Executes `read_only` tools against live data while intercepting mutations after policy and isolated blast-radius checks into `WOULD_EXECUTE`, `WOULD_REQUIRE_APPROVAL`, or `WOULD_BLOCK` diff previews without touching external systems.
+2. **Shadow Mode Dry-Run (`--mode shadow` / `REVERTX_SHADOW_MODE`):** Executes `read_only` tools against live data while intercepting mutations after policy and isolated blast-radius checks into `WOULD_EXECUTE`, `WOULD_REQUIRE_APPROVAL`, or `WOULD_BLOCK` diff previews without touching external systems. Add `--json` (or set `REVERTX_LOG_FORMAT=json`) to emit one JSON object per intercepted action on stderr — JSON Lines with `timestamp`, `action`, `decision`, `tool_name`, `args_hash`, `run_id`, `step_id` — for CI gates.
 3. **Optimistic Concurrency Control (OCC):** Captures `version_before` / `version_after` (falling back to canonical SHA-256 `state_hash` when integer versions are unavailable). Before rolling back, RevertX checks live state—if an external actor modified the record, it halts immediately as `ROLLBACK_CONFLICT` instead of silently overwriting newer data.
 4. **Durable Compensation State Machine & Crash Recovery:** Persists step states (`PENDING → EXECUTING → EXECUTED → COMPENSATION_PENDING → COMPENSATING → COMPENSATED / COMPENSATION_FAILED / ROLLBACK_CONFLICT`) in an isolated SQLite/PostgreSQL ledger and runs automatic startup recovery sweeps (`recover_stranded_compensations()`).
 5. **Cryptographically Bound Single-Use Approvals & Two-Tier Redaction:** Computes `action_hash = sha256(canonical_json(tool_name, args, target_resource))` with hard `expires_at`, actor/chat allowlists, webhook secret checks, and atomic single-use consumption. Recursively redacts secrets before ledger persistence while also masking PII (`email`, `phone`, `ssn`) across Telegram prompts and dashboard views.
@@ -98,6 +98,8 @@ uv run revertx check-policy
 # 4. Run the MCP safety proxy against the local demo e-commerce store (live or shadow)
 uv run revertx proxy --target demo
 uv run revertx proxy --target demo --mode shadow
+#    CI gate: --json emits one JSON object per intercepted action on stderr
+#    (stdout stays MCP protocol) -> uv run revertx proxy --target demo --mode shadow --json 2> decisions.jsonl
 
 # 5. Launch the FastAPI + HTMX Safety Console (1-click Undo & OCC Conflicts)
 uv run revertx dashboard
@@ -120,9 +122,10 @@ cp .env.example .env
 #      REVERTX_ALLOWED_IPS=["*"]        (container traffic arrives from a Docker
 #                                        bridge IP, not 127.0.0.1; the token is the gate)
 
-# 2. Build and start — postgres is health-checked before the other services
-#    (drop --build on later starts: docker compose up -d)
-docker compose up -d --build
+# 2. Build and start — --wait blocks until postgres, gateway, and console
+#    report healthy (cold start takes ~10-20s; drop --wait on later starts:
+#    docker compose up -d)
+docker compose up -d --build --wait
 
 # 3. Verify — every request needs the Bearer token
 curl -H "Authorization: Bearer YOUR_TOKEN" http://localhost:8080/healthz   # {"status":"ok"}
@@ -233,7 +236,8 @@ Never commit `.env`.
   [I'd like you to try to break it](https://github.com/NANDA072007/revertX/issues).
 - [ ] More MCP server presets in `policies/policy.yaml`
 - [ ] OpenTelemetry export for approval/rollback events
-- [ ] Machine-readable shadow-mode output (`--json`) for CI gates
+- [x] Machine-readable shadow-mode output (`--json`) for CI gates — one JSON
+  object per intercepted action on stderr (JSON Lines), documented above
 
 ---
 

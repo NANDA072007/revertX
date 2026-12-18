@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import importlib
+import os
 import sys
 from collections.abc import Sequence
 from importlib import resources
@@ -138,6 +139,7 @@ async def _serve_demo_proxy(
     port: int = 8001,
     allow_non_loopback: bool = False,
     mode: str | None = None,
+    json_output: bool = False,
 ) -> None:
     """Initialize ledger and run the RevertX MCP proxy over stdio or Streamable HTTP."""
     settings = get_settings()
@@ -172,6 +174,7 @@ async def _serve_demo_proxy(
             printer=lambda msg: print(msg, file=sys.stderr, flush=True),
             engine=engine,
             schema_guard=ToolSchemaGuard(ledger),
+            json_output=json_output,
         )
         if transport == "streamable-http":
             await run_mcp_proxy_http(
@@ -373,6 +376,14 @@ def main(argv: Sequence[str] | None = None) -> None:
         default=None,
         help="Execution mode ('shadow' simulates writes as dry-run WOULD_* steps).",
     )
+    proxy_parser.add_argument(
+        "--json",
+        action="store_true",
+        help=(
+            "Emit one JSON object per intercepted action on stderr (JSON Lines) "
+            "instead of human-readable text; also enabled by REVERTX_LOG_FORMAT=json."
+        ),
+    )
 
     dash_parser = subparsers.add_parser("dashboard", help="Run the FastAPI + HTMX safety console.")
     dash_parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
@@ -417,6 +428,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                 port=args.port,
                 allow_non_loopback=args.allow_non_loopback,
                 mode=args.mode,
+                json_output=args.json
+                or os.environ.get("REVERTX_LOG_FORMAT", "").lower() == "json",
             )
         )
     elif args.command == "dashboard":
