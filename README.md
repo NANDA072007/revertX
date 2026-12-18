@@ -105,6 +105,39 @@ uv run revertx dashboard
 
 When published to PyPI, run zero-install via `uvx revertx` or install via `pip install revertx`.
 
+### Docker Compose (Postgres ledger + gateway + console)
+
+The repo ships a `docker-compose.yml` that runs PostgreSQL 16, the HTTP Safety
+Gateway, and the Safety Console. The stack is exercised by CI on every push
+(`.github/workflows/docker.yml`).
+
+```bash
+# 1. Configure — compose reads .env automatically
+cp .env.example .env
+#    In .env set at least:
+#      REVERTX_PG_PASSWORD=...          (required — compose refuses to start without it)
+#      REVERTX_API_TOKEN=...            (gateway + console fail closed without it)
+#      REVERTX_ALLOWED_IPS=["*"]        (container traffic arrives from a Docker
+#                                        bridge IP, not 127.0.0.1; the token is the gate)
+
+# 2. Build and start — postgres is health-checked before the other services
+#    (drop --build on later starts: docker compose up -d)
+docker compose up -d --build
+
+# 3. Verify — every request needs the Bearer token
+curl -H "Authorization: Bearer YOUR_TOKEN" http://localhost:8080/healthz   # {"status":"ok"}
+curl -H "Authorization: Bearer YOUR_TOKEN" http://localhost:8000/          # Safety Console HTML
+curl http://localhost:8080/healthz                                        # 401/403 — fail-closed
+```
+
+| Service | Port | Notes |
+|---|---|---|
+| `postgres` | internal | append-only ledger DB, volume `revertx_pg_data` |
+| `revertx-gateway` | `8080` | HTTP Safety Gateway. Default upstream is `http://host.docker.internal:9000`; set `REVERTX_UPSTREAM_BASE_URL` to your target and `REVERTX_ALLOW_LOCAL_UPSTREAM=true` to allow a host-local (private) upstream — the SSRF guard blocks private addresses otherwise |
+| `revertx-dashboard` | `8000` | Safety Console. Authenticates via the `Authorization: Bearer` header — the web UI has no token entry yet, so reach it through a reverse proxy that injects the header, or verify it with `curl` as above |
+
+Tear down with `docker compose down` (add `-v` to drop the Postgres volume).
+
 ---
 
 ## Example Policies

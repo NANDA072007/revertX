@@ -1,0 +1,60 @@
+name: Docker Compose
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write .env for the compose stack
+        run: |
+          cp .env.example .env
+          sed -i 's/^REVERTX_PG_PASSWORD=.*/REVERTX_PG_PASSWORD=ci_only_pw/' .env
+          sed -i 's/^REVERTX_API_TOKEN=.*/REVERTX_API_TOKEN=ci_only_token/' .env
+          sed -i 's/^REVERTX_ALLOWED_IPS=.*/REVERTX_ALLOWED_IPS=["*"]/' .env
+          sed -i 's/^#* *REVERTX_ALLOW_LOCAL_UPSTREAM=.*/REVERTX_ALLOW_LOCAL_UPSTREAM=true/' .env
+          grep -E '^(REVERTX_PG_PASSWORD|REVERTX_API_TOKEN|REVERTX_ALLOWED_IPS|REVERTX_ALLOW_LOCAL_UPSTREAM)=' .env
+
+      - name: Validate compose file
+        run: docker compose config -q
+
+      - name: Build and start the stack
+        run: docker compose up -d --build --wait
+
+      - name: Fail closed without a Bearer token
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/healthz)
+          echo "gateway no-token status: $code"
+          test "$code" = "401" -o "$code" = "403"
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/)
+          echo "console no-token status: $code"
+          test "$code" = "401" -o "$code" = "403"
+
+      - name: Authenticated health checks
+        run: |
+          for i in $(seq 1 15); do
+            curl -sf -H "Authorization: Bearer ci_only_token" http://localhost:8080/healthz \
+              | grep -q '"status":"ok"' && break
+            sleep 2
+          done
+          curl -sf -H "Authorization: Bearer ci_only_token" http://localhost:8080/healthz | grep -q '"status":"ok"'
+          for i in $(seq 1 15); do
+            curl -sf -H "Authorization: Bearer ci_only_token" http://localhost:8000/ \
+              | grep -qi "Safety Console" && break
+            sleep 2
+          done
+          curl -sf -H "Authorization: Bearer ci_only_token" http://localhost:8000/ | grep -qi "Safety Console"
+
+      - name: Stack logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Teardown
+        if: always()
+        run: docker compose down -v

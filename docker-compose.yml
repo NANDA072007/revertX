@@ -25,6 +25,9 @@ services:
       REVERTX_LEDGER_DB_URL: postgresql+asyncpg://${REVERTX_PG_USER:-revertx}:${REVERTX_PG_PASSWORD}@postgres:5432/${REVERTX_PG_DB:-revertx_ledger}
       REVERTX_POLICY_PATH: /app/policies/policy.yaml
       REVERTX_UPSTREAM_BASE_URL: ${REVERTX_UPSTREAM_BASE_URL:-http://host.docker.internal:9000}
+      REVERTX_ALLOW_LOCAL_UPSTREAM: ${REVERTX_ALLOW_LOCAL_UPSTREAM:-false}
+      REVERTX_API_TOKEN: ${REVERTX_API_TOKEN:-}
+      REVERTX_ALLOWED_IPS: ${REVERTX_ALLOWED_IPS:-[]}
       REVERTX_TELEGRAM_BOT_TOKEN: ${REVERTX_TELEGRAM_BOT_TOKEN:-}
       REVERTX_TELEGRAM_CHAT_ID: ${REVERTX_TELEGRAM_CHAT_ID:-}
       REVERTX_TELEGRAM_WEBHOOK_SECRET: ${REVERTX_TELEGRAM_WEBHOOK_SECRET:-}
@@ -41,6 +44,8 @@ services:
     environment:
       REVERTX_LEDGER_DB_URL: postgresql+asyncpg://${REVERTX_PG_USER:-revertx}:${REVERTX_PG_PASSWORD}@postgres:5432/${REVERTX_PG_DB:-revertx_ledger}
       REVERTX_POLICY_PATH: /app/policies/policy.yaml
+      REVERTX_API_TOKEN: ${REVERTX_API_TOKEN:-}
+      REVERTX_ALLOWED_IPS: ${REVERTX_ALLOWED_IPS:-[]}
     ports:
       - "8000:8000"
 
