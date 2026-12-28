@@ -1,0 +1,46 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.NANDA072007/revertx",
+  "title": "RevertX",
+  "description": "Deterministic execution safety proxy for AI agents: snapshots pre-state before every write, enforces fail-closed policy, and provides one-command rollback with a step ledger. Wraps your upstream MCP server (demo included) over stdio.",
+  "websiteUrl": "https://github.com/NANDA072007/revertX#readme",
+  "repository": {
+    "url": "https://github.com/NANDA072007/revertX",
+    "source": "github"
+  },
+  "version": "0.2.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "revertx",
+      "version": "0.2.1",
+      "runtimeHint": "uvx",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "proxy"
+        },
+        {
+          "type": "positional",
+          "value": "--transport"
+        },
+        {
+          "type": "positional",
+          "value": "stdio"
+        },
+        {
+          "type": "positional",
+          "value": "--target"
+        },
+        {
+          "type": "positional",
+          "value": "demo"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

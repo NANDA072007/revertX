@@ -1,13 +1,50 @@
+<!-- mcp-name: io.github.NANDA072007/revertx -->
+
 # RevertX
 
 [![PyPI version](https://img.shields.io/pypi/v/revertx)](https://pypi.org/project/revertx/)
+[![PyPI downloads](https://img.shields.io/pypi/dm/revertx?logo=pypi&logoColor=white)](https://pypi.org/project/revertx/)
+[![CI](https://github.com/NANDA072007/revertX/actions/workflows/ci.yml/badge.svg)](https://github.com/NANDA072007/revertX/actions/workflows/ci.yml)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 [![Tests](https://img.shields.io/badge/tests-95%20passing-brightgreen.svg)](#verification)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-**Deterministic Execution Safety, Policy Enforcement, and Recovery Layer for AI Agents.**
+> **Your AI agent just dropped your production table. RevertX puts it back — one command.**
 
-> **The undo button for AI agents that touch production.**
+An agent with write access doesn't ask permission and doesn't keep receipts. RevertX
+sits between the agent and your database/API and makes every write **reversible**:
+
+- **Snapshots before every write** — pre-state captured outside the model's context,
+  so what happened is on the ledger, not in the model's word.
+- **One-command rollback** — undo a single step or a whole run; OCC guards against
+  clobbering edits made after the write.
+- **Fail-closed policy** — tools the policy doesn't classify are blocked, not guessed.
+
+Works with **MCP clients** (Claude Code, LangGraph, CrewAI, custom Python), **SQLite
+and PostgreSQL**, and ships as a proxy, a Python SDK, or an HTTP gateway.
+
+**[Proof, not promises → 3 real sessions with exact rollback output](docs/beta-report.md)**
+(live write undone, shadow-mode CI gate, policy block — all captured from the shipped proxy).
+
+```bash
+pip install revertx        # or: uvx revertx
+revertx init               # scaffold policies/policy.yaml
+revertx proxy --target demo    # run against the built-in demo store
+```
+
+Full quickstart (uv, shadow mode, dashboard) below → [Quickstart](#quickstart-uv--uvx).
+
+## "But I already have git / Docker snapshots"
+
+Fair — and they solve **file** damage. RevertX covers what they don't:
+
+| | git / Docker snapshot | RevertX |
+|---|---|---|
+| Agent `rm -rf`s your repo | ✅ restores files | — (files are git's job) |
+| Agent writes bad rows / drops a table | ⚠️ whole-restore, loses later work | ✅ per-step undo, live-state checked |
+| Agent calls an external API (refund, delete) | ❌ nothing to restore | ✅ policy gate + compensating action |
+| "What exactly did the agent change?" | ⚠️ diff after the fact | ✅ step ledger recorded during the run |
+| Unlisted tool the agent invents | ❌ runs | ✅ blocked (fail-closed) |
 
 ## Why RevertX exists
 
